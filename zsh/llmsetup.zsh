@@ -12,6 +12,8 @@ setup: own login, settings, plugins, MCP servers and session history.
   - config goes in .claude-home/ and .codex-home/ inside the folder
   - installs the Codex plugin there, and signs you in to Claude and Codex
     if this folder isn't signed in yet
+  - Antigravity's `agy` keeps its config in .agy-home/ there too (zsh only;
+    its sign-in stays shared with every other folder)
   - if this folder's Claude sessions or notes are still in ~/.claude, lists
     them and asks whether to move them in (subfolders: llmsessions --to-folder)
 
@@ -79,6 +81,29 @@ _llmsetup_ready() (
   claude auth status >/dev/null 2>&1 || { echo "llmsetup: sign in to Claude for this folder"; claude auth login; }
   codex login status >/dev/null 2>&1 || { echo "llmsetup: sign in to Codex for this folder"; codex login; }
 )
+
+# `codex update` in a set-up folder. Codex only recognises a copy from its own installer
+# when CODEX_HOME is the home that copy lives in (<home>/packages/standalone); with the
+# folder's home it can't tell how to update. So run that one command with the install's home.
+function codex {
+  local bin=${commands[codex]:A}
+  if [[ $1 == update && $CODEX_HOME == */.codex-home && $bin == */packages/standalone/* ]]; then
+    CODEX_HOME=${bin%%/packages/standalone/*} command codex "$@"
+  else
+    command codex "$@"
+  fi
+}
+
+# Antigravity's `agy` has no variable for its config folder, only a flag that --help doesn't
+# list (checked on 1.6.5). In a set-up folder, pass it so agy keeps its settings, plugins
+# and conversations in <folder>/.agy-home. A --gemini_dir you pass yourself still wins.
+function agy {
+  if [[ $CLAUDE_CONFIG_DIR == */.claude-home ]]; then
+    command agy --gemini_dir="${CLAUDE_CONFIG_DIR:h}/.agy-home" "$@"
+  else
+    command agy "$@"
+  fi
+}
 
 # Tab title: prefix "llm:<folder>" while an llmsetup config is active. Uses oh-my-zsh's
 # `title`, runs after its own title hook and only overrides it in set-up folders.

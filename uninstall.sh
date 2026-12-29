@@ -4,7 +4,7 @@
 #   from a clone:  ./uninstall.sh
 #   in one go:     curl -fsSL https://raw.githubusercontent.com/stamate/llmsetup/main/uninstall.sh | bash
 #
-# Folders you set up keep their .claude-home / .codex-home (logins, sessions); this
+# Folders you set up keep their .claude-home / .codex-home / .agy-home (logins, sessions); this
 # lists them so you can remove `use llmsetup` from their .envrc. The global gitignore
 # entries stay, so those folders' configs never get committed by accident.
 set -euo pipefail

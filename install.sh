@@ -79,7 +79,7 @@ main() {
   ignore=${ignore/#\~/$HOME}
   ignore=${ignore:-${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore}
   mkdir -p "$(dirname "$ignore")"
-  for entry in .claude-home/ .codex-home/; do
+  for entry in .claude-home/ .codex-home/ .agy-home/; do
     if ! grep -qxF "$entry" "$ignore" 2>/dev/null; then
       append "$ignore" "$entry"
       say "added $entry to $(short "$ignore")"
