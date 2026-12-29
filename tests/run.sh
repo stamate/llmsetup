@@ -195,6 +195,44 @@ check "second run installs and signs in to nothing" '! grep -qE "install|auth lo
 out=$(setup "$H")
 check "refuses to run in ~" '[[ $out == *"refusing to run in ~"* && ! -e $H/.envrc ]]'
 
+# ---------- codex update in a set-up folder ----------
+S=$T/inst/packages/standalone   # a Codex from its own installer, whose home is $T/inst
+mkdir -p "$S/releases/1.0/bin" "$T/own/bin" "$T/other/bin"
+printf '#!/bin/sh\necho "home=$CODEX_HOME args=$*"\n' | tee "$S/releases/1.0/bin/codex" > "$T/other/bin/codex"
+chmod +x "$S/releases/1.0/bin/codex" "$T/other/bin/codex"
+ln -s "$S/releases/1.0" "$S/current"
+ln -s "$S/current/bin/codex" "$T/own/bin/codex"
+codex_in() {  # codex_in <CODEX_HOME> <folder with codex> [args…]: run codex in a clean zsh
+  local home=$1 bin=$2; shift 2
+  CODEX_HOME=$home PATH="$bin:$PATH" zsh -f -c "source '$repo/zsh/llmsetup.zsh'; codex $*" 2>&1
+}
+
+echo "codex update"
+check "runs with the home Codex was installed in" \
+  '[[ $(codex_in "$P/.codex-home" "$T/own/bin" update) == "home=$T/inst args=update" ]]'
+check "other codex commands keep the folder's home" \
+  '[[ $(codex_in "$P/.codex-home" "$T/own/bin" login status) == "home=$P/.codex-home args=login status" ]]'
+check "a home that isn't llmsetup's is left alone" \
+  '[[ $(codex_in "$T/mine" "$T/own/bin" update) == "home=$T/mine args=update" ]]'
+check "a Codex installed another way is left alone" \
+  '[[ $(codex_in "$P/.codex-home" "$T/other/bin" update) == "home=$P/.codex-home args=update" ]]'
+
+# ---------- agy in a set-up folder ----------
+mkdir -p "$T/agy/bin"
+printf '#!/bin/sh\necho "args=$*"\n' > "$T/agy/bin/agy"
+chmod +x "$T/agy/bin/agy"
+agy_in() {  # agy_in <CLAUDE_CONFIG_DIR or ""> [args…]: run agy in a clean zsh
+  local cfg=$1; shift
+  env -u CLAUDE_CONFIG_DIR ${cfg:+CLAUDE_CONFIG_DIR="$cfg"} PATH="$T/agy/bin:$PATH" \
+    zsh -f -c "source '$repo/zsh/llmsetup.zsh'; agy $*" 2>&1
+}
+
+echo "agy"
+check "uses the folder's own .agy-home" \
+  '[[ $(agy_in "$P/.claude-home" -p hi) == "args=--gemini_dir=$P/.agy-home -p hi" ]]'
+check "outside a set-up folder, agy is left alone" '[[ $(agy_in "" -p hi) == "args=-p hi" ]]'
+check "a config folder that isn't llmsetup's is left alone" '[[ $(agy_in "$T/mine" -p hi) == "args=-p hi" ]]'
+
 # ---------- install.sh / uninstall.sh, the way curl runs them ----------
 src=$T/src                      # this checkout's current files as a git repo to install from
 mkdir -p "$src"
@@ -222,7 +260,8 @@ check "links llmsessions and the direnv helper into the copy" \
   '[[ $(readlink "$I/.local/bin/llmsessions") == "$copy/bin/llmsessions" && $(readlink "$I/.config/direnv/lib/llmsetup.sh") == "$copy/direnv/llmsetup.sh" ]]'
 check "keeps a different existing llmsessions as .bak" '[[ $(cat "$I/.local/bin/llmsessions.bak") == "my own script" ]]'
 check "adds the zsh line and keeps the rest of .zshrc" 'grep -q "zsh/llmsetup.zsh" "$I/.zshrc" && grep -qx "export KEEP=1" "$I/.zshrc"'
-check "adds both entries to the global gitignore" 'grep -qx .claude-home/ "$I/.config/git/ignore" && grep -qx .codex-home/ "$I/.config/git/ignore"'
+check "adds its entries to the global gitignore" \
+  'grep -qx .claude-home/ "$I/.config/git/ignore" && grep -qx .codex-home/ "$I/.config/git/ignore" && grep -qx .agy-home/ "$I/.config/git/ignore"'
 out=$(piped install.sh)
 check "running it again updates instead of downloading" '[[ $out == *"updated ~/.local/share/llmsetup"* ]]'
 check "running it again adds nothing twice" \
